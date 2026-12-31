@@ -43,3 +43,18 @@ python -m unittest discover -s tests -v
 4. 人手評価データを使った関連性・要約品質の測定
 
 秘密情報やWebhook URLはリポジトリに保存せず、AWSへ移行する際はSecrets Manager等で管理してください。
+
+# 作成過程
+12/31 
+・リポジトリ(https://github.com/Bonforger/aie-project-newsfeed)の作成
+・AWSの利用環境の確認
+・必須要件を読み込ませたうえでのMVPの作成（実行すると、RSSからニュースを取得し、タイトルや概要に含まれるキーワードを使って、関連しそうな講義回を表示します。講義データはlectures.jsonで管理）
+・RSS収集範囲
+現在の収集範囲は、collect_news.pyの設定上、次のとおりです。
+情報源：Google NewsのRSS
+検索語：AI
+言語・地域設定：日本語・日本向け（hl=ja&gl=JP&ceid=JP:ja）
+取得件数：最大10件。--limitで変更可能
+取得項目：タイトル、URL、公開日時、概要
+記事本文：取得していません
+対象期間や媒体の限定：設定していません。公式サイトだけに限定する設定もありません
