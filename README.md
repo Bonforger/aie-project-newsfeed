@@ -49,6 +49,7 @@ python -m unittest discover -s tests -v
 ・リポジトリ(https://github.com/Bonforger/aie-project-newsfeed)の作成
 ・AWSの利用環境の確認
 ・必須要件を読み込ませたうえでのMVPの作成（実行すると、RSSからニュースを取得し、タイトルや概要に含まれるキーワードを使って、関連しそうな講義回を表示します。講義データはlectures.jsonで管理）
+・python -m src.main での動作の確認
 ・RSS収集範囲
 現在の収集範囲は、collect_news.pyの設定上、次のとおりです。
 情報源：Google NewsのRSS
