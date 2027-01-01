@@ -14,7 +14,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Collect AI news from RSS and match it to lecture keywords."
     )
-    parser.add_argument("--feed-url", help="RSS or Atom feed URL")
+    parser.add_argument(
+        "--feed-url",
+        action="append",
+        help="RSS or Atom feed URL (repeat to collect from multiple feeds)",
+    )
     parser.add_argument("--limit", type=int, default=10, help="Maximum articles")
     parser.add_argument(
         "--lectures",
@@ -28,7 +32,7 @@ def main() -> None:
         parser.error("--limit must not be negative")
 
     lectures = load_lectures(args.lectures)
-    articles = fetch_news(feed_url=args.feed_url, limit=args.limit)
+    articles = fetch_news(feed_urls=args.feed_url, limit=args.limit)
     results = []
     for article in articles:
         matching_lectures = match_lectures(article, lectures)

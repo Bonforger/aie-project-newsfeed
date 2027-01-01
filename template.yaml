@@ -1,0 +1,57 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Daily AI news collection and Slack delivery
+
+Parameters:
+  SlackWebhookSecretArn:
+    Type: String
+    Description: ARN of a Secrets Manager secret containing {"webhook_url":"https://hooks.slack.com/..."}
+  BedrockModelId:
+    Type: String
+    Default: amazon.nova-lite-v1:0
+    AllowedValues:
+      - amazon.nova-micro-v1:0
+      - amazon.nova-lite-v1:0
+  ArticleLimit:
+    Type: Number
+    Default: 10
+    MinValue: 1
+    MaxValue: 20
+
+Resources:
+  DailyNewsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: src.daily_job.lambda_handler
+      Runtime: python3.12
+      Timeout: 180
+      MemorySize: 256
+      Environment:
+        Variables:
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          NEWS_LIMIT: !Ref ArticleLimit
+          NEWS_TIMEZONE: Asia/Tokyo
+          SLACK_WEBHOOK_SECRET_ARN: !Ref SlackWebhookSecretArn
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource:
+                - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-micro-v1:0
+                - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-lite-v1:0
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Ref SlackWebhookSecretArn
+      Events:
+        DailySchedule:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 9 * * ? *)
+            ScheduleExpressionTimezone: Asia/Tokyo
+            FlexibleTimeWindow:
+              Mode: "OFF"
+            State: ENABLED

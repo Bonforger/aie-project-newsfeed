@@ -2,8 +2,9 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import MagicMock, patch
 
-from src.collect_news import parse_feed
+from src.collect_news import Article, fetch_news, parse_feed
 from src.filter_news import Lecture, load_lectures, match_lectures
 
 
@@ -45,6 +46,7 @@ class ParseFeedTests(unittest.TestCase):
           <link>https://example.com/tools</link>
           <pubDate>Tue, 30 Dec 2026 09:00:00 GMT</pubDate>
           <description>Tool connection</description>
+          <source url="https://example.com">Example News</source>
         </item></channel></rss>
         """
 
@@ -52,6 +54,47 @@ class ParseFeedTests(unittest.TestCase):
 
         self.assertEqual(article.url, "https://example.com/tools")
         self.assertEqual(article.published_at, "Tue, 30 Dec 2026 09:00:00 GMT")
+        self.assertEqual(article.source, "Example News")
+
+    def test_fetches_multiple_feeds_round_robin_and_deduplicates(self) -> None:
+        feed_articles = {
+            b"first": [
+                Article("A", "https://example.com/a", "", "", "First"),
+                Article("B", "https://example.com/b", "", "", "First"),
+            ],
+            b"second": [
+                Article("A duplicate", "https://example.com/a", "", "", "Second"),
+                Article("C", "https://example.com/c", "", "", "Second"),
+            ],
+        }
+        responses = []
+        for body in feed_articles:
+            response = MagicMock()
+            response.__enter__.return_value.read.return_value = body
+            responses.append(response)
+
+        with patch(
+            "src.collect_news.parse_feed",
+            side_effect=lambda data, **_kwargs: feed_articles[data],
+        ), patch("src.collect_news.urlopen", side_effect=responses):
+            articles = fetch_news(
+                feed_urls=[
+                    "https://example.com/first",
+                    "https://example.com/second",
+                ],
+                limit=3,
+            )
+
+        self.assertEqual(
+            [article.url for article in articles],
+            [
+                "https://example.com/a",
+                "https://example.com/c",
+                "https://example.com/b",
+            ],
+        )
+        self.assertEqual(articles[0].source, "First")
+        self.assertEqual(articles[1].source, "Second")
 
 
 class LectureMatchingTests(unittest.TestCase):
