@@ -7,6 +7,7 @@ AI関連ニュースをRSSから収集し、講義との関連候補を抽出す
 - Python 3.10以上
 - RSSフィードへHTTPS接続できる環境
 - AWS SAM CLIとAWSアカウント（自動実行をデプロイする場合）
+- GNU Make（Lambdaパッケージのビルドに使用）
 - Bedrockで利用するリージョンのAmazon Nova MicroまたはNova Liteアクセス
 - Slack Incoming WebhookとSecrets Managerのシークレット
 
@@ -41,6 +42,30 @@ python -m src.main \
 
 [`template.yaml`](template.yaml)はAWS LambdaとEventBridge Schedulerを定義します。スケジュールは`Asia/Tokyo`の毎朝9:00です。Lambdaは既定で最大10件を収集し、Amazon Nova Liteで日本語の要約を作成して、記事リンクとともにSlackへ投稿します。Nova Microはデプロイ時に選択できます。
 
+ローカルのターミナルからWebhookを使う場合は、URLを環境変数`SLACK_WEBHOOK_URL`に設定します。Bashでは次のコマンドでURLを画面に表示せずに入力し、現在のターミナルに設定できます。
+
+入力中は文字が表示されません。URLを貼り付けてEnterを押してください。
+
+```bash
+read -rsp "Slack Incoming Webhook URL: " SLACK_WEBHOOK_URL
+printf '\n'
+export SLACK_WEBHOOK_URL
+```
+
+この設定は現在のターミナルで起動したプログラムに引き継がれます。新しいターミナルでも自動で使う場合は、個人用の`~/.bashrc`に次の行を追加し、新しいターミナルを開いてください。Webhook URLは秘密情報なので、リポジトリ内のファイルには保存しないでください。
+
+```bash
+export SLACK_WEBHOOK_URL="自分のWebhook URL"
+```
+
+環境変数を設定した同じターミナルで、次を実行してWebhookへテストメッセージを送信します。
+
+```bash
+python test_slack.py
+```
+
+成功時は `HTTP status: 200` と `ok` が表示されます。メッセージはIncoming Webhook作成時に指定したSlackワークスペースとチャンネルに届きます。このテストはWebhookへの送信のみを確認し、LambdaやEventBridge Schedulerの実行は確認しません。
+
 1. SlackでIncoming Webhookを作成します。
 2. AWS Secrets ManagerにSecretStringが次の形式のシークレットを作成します。Webhook URLはコードやREADMEに記載しないでください。
 
@@ -49,11 +74,21 @@ python -m src.main \
    ```
 
 3. BedrockでNova LiteまたはNova Microが利用可能なAWSリージョンを選び、モデルアクセスを有効にします。
-4. リポジトリのルートでデプロイします。ガイドに従い、Secrets ManagerのARNとモデルIDを指定してください。
+4. SAMを実行する前にAWS CLIの認証情報を設定します。Secrets ManagerのARNはシークレットの場所を示す値であり、AWSへのログイン情報ではありません。AWS IAM Identity Centerを利用している場合は、次のようにプロファイルを作成してログインします。
+
+   ```bash
+   aws configure sso --profile newsfeed --use-device-code
+   aws sso login --profile newsfeed --use-device-code
+   aws sts get-caller-identity --profile newsfeed
+   ```
+
+   IAMアクセスキーを使う場合は、`aws configure --profile newsfeed`で設定します。認証情報はリポジトリに保存したり、他人に共有したりしないでください。
+
+5. リポジトリのルートでデプロイします。ガイドに従い、Secrets ManagerのARNとモデルIDを指定してください。
 
    ```bash
    sam build
-   sam deploy --guided
+   sam deploy --guided --profile newsfeed
    ```
 
 `BedrockModelId`は`amazon.nova-lite-v1:0`または`amazon.nova-micro-v1:0`、記事件数は`ArticleLimit`（1〜20）で設定できます。実行結果と失敗理由はCloudWatch Logsで確認できます。デプロイにはAWS側でLambda、EventBridge Scheduler、IAMロールを作成する権限が必要です。
@@ -96,3 +131,19 @@ python -m unittest discover -s tests -v
 ・SlackでWorkspace　AIE最終課題_Bonforgerを作成。WorkSpace内にai_newsチャンネルを作成。
 ・Slack API にアクセスする。⇒「Create New App」でアプリを作成する。⇒「Incoming Webhooks」を有効にする。⇒#ai-news チャンネルへの投稿を許可する。⇒Webhook URLを取得する。
 ・Webhook URLとAWSアカウントとの連動で止まる
+
+1/2
+・Webhook URLとAWSアカウントとの連動に成功したが、テストがうまくいかない。
+以下のコード順に実行したら、再度送信に成功した。
+```bash
+read -rsp "Slack Incoming Webhook URL: " SLACK_WEBHOOK_URL
+```
+プロンプトが出たらWebhook URLを貼り付けて Enter を押します。入力中は文字が表示されません。続けて実行します。
+```bash
+printf '\n'
+export SLACK_WEBHOOK_URL
+python test_slack.py
+```
+AWSのEventBrige Schedulerでスケジュールは有効で、毎日9:00（日本時間）に実行される設定であることを確認。
+
+

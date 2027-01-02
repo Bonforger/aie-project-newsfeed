@@ -6,3 +6,5 @@ __pycache__/
 .venv/
 venv/
 .aws-sam/
+/aws-sam-cli.zip
+/sam-installation/
